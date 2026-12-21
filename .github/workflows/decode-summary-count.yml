@@ -1,0 +1,40 @@
+name: Check decode-summary-count
+on:
+  push:
+    branches: [check/decode-summary-count]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Run new regression against unmodified decoder
+        run: |
+          git restore --source=5e1fce3d0df8ec9e77918c9a2c43c5c3936fbc0e -- ddsketch/ddsketch.go
+          if go test -count=1 -run '^TestDecodeExactIntoPlainSketch$' ./ddsketch > /tmp/before 2>&1; then exit 1; fi
+          cat /tmp/before
+          grep -F -- '--- FAIL: TestDecodeExactIntoPlainSketch' /tmp/before
+          git restore --source=HEAD -- ddsketch/ddsketch.go
+      - name: Test and vet
+        run: |
+          test -z "$(gofmt -l ddsketch/ddsketch{,_test}.go)"
+          go test -race -count=100 -run '^TestDecodeExactIntoPlainSketch$' ./ddsketch
+          go test -count=1 ./...
+          go vet ./...
+      - name: Full race suite
+        run: go test -race -count=1 ./...
+      - name: Run with previously approved iterator test fix
+        if: always()
+        run: |
+          git restore --source=HEAD -- ddsketch/ddsketch.go
+          git restore --source=2577d9f8e4a012820b9129dad13634cdc5f265bd -- ddsketch/store/store_test.go
+          go test -race -count=1 ./...
