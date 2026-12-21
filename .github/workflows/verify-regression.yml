@@ -1,0 +1,37 @@
+name: Verify regression
+on:
+  push:
+    branches: [verify-clamp-fractional-quantile-ranks]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Reproduce on original code
+        run: |
+          git show 5d69ac44e7229f624d3e5c34c2b8760516314f5c:ddsketch/ddsketch.go > ddsketch/ddsketch.go
+          if go test -count=1 -run '^TestFractionalTotalCountQuantiles$' ./ddsketch > /tmp/before.log 2>&1; then exit 1; fi
+          cat /tmp/before.log
+          grep -F -- '--- FAIL: TestFractionalTotalCountQuantiles' /tmp/before.log
+          git restore ddsketch/ddsketch.go
+      - name: Repeat regression with race detector
+        run: |
+          go test -race -count=50 -run '^TestFractionalTotalCountQuantiles$' ./ddsketch
+      - name: Run repository tests
+        run: |
+          go test ./...
+          go test -race ./...
+          go vet ./...
+      - name: Verify formatting
+        run: |
+          test -z "$(gofmt -l ddsketch/ddsketch.go ddsketch/ddsketch_test.go)"
