@@ -1,0 +1,57 @@
+name: Verify DDSketch
+on:
+  push:
+    branches: [verify-empty-bin-iterators]
+permissions:
+  contents: read
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: |
+          go test -race -timeout 16m ./...
+  regular:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: |
+          go vet ./...
+          test -z "$(gofmt -l ddsketch/store/store_test.go)"
+          go test ./...
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: |
+          path=ddsketch/store/store_test.go
+          git show HEAD~2:$path > "$path"
+          if go test -race -run '^TestEmpty$' -count=25 ./ddsketch/store > /tmp/before.log 2>&1; then exit 1; fi
+          grep -m1 -A19 'WARNING: DATA RACE' /tmp/before.log
+          grep -m1 'assertEncodeBins' /tmp/before.log
+          git restore "$path"
+          go test -race -run '^TestEmpty$' -count=100 ./ddsketch/store
