@@ -1,0 +1,22 @@
+name: Store baseline
+on:
+  push:
+    branches: [baseline-store-race]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: |
+          if go test -race -run '^(TestEmpty|TestMergeFuzzy)$' ./ddsketch/store > /tmp/base.log 2>&1; then echo 'No races detected'; exit 1; fi
+          head -52 /tmp/base.log
+          grep -m 1 'WARNING: DATA RACE' /tmp/base.log
