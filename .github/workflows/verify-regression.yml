@@ -1,0 +1,37 @@
+name: Regression tests
+on:
+  push:
+    branches: [test-preserve-counts-when-rescaling]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=5e1fce3d0df8ec9e77918c9a2c43c5c3936fbc0e -- ddsketch/ddsketch.go
+          if go test -timeout 30s -run '^TestChangeMappingNonPositiveScale$' ./ddsketch > /tmp/before.log 2>&1; then echo "Already passes on upstream"; exit 1; fi
+          tail -55 /tmp/before.log
+          grep -F -- '--- FAIL: TestChangeMappingNonPositiveScale' /tmp/before.log
+          git restore --source=HEAD -- ddsketch/ddsketch.go
+      - name: Test the change
+        run: |
+          go test -timeout 30s -run '^TestChangeMappingNonPositiveScale$' ./ddsketch
+      - name: Verify project
+        run: |
+          git diff --check 5e1fce3d0df8ec9e77918c9a2c43c5c3936fbc0e HEAD -- ddsketch/ddsketch.go ddsketch/ddsketch_test.go
+          test -z "$(gofmt -l ddsketch/ddsketch{,_test}.go)"
+          go test -race -count=50 -run TestChangeMapping ./ddsketch
+          go test ./...
+          go test -race ./...
+          go vet ./...
