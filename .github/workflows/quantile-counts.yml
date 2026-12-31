@@ -1,0 +1,33 @@
+name: Verify batched DDSketch quantiles
+on:
+  push:
+    branches: [check/quantile-counts]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: d8d4b53eee407721b9d264a17f47cf10449b7f85
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go test -race -count=1 ./ddsketch
+      - name: Compare the same eight quantiles before and after
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/baseline" 5e1fce3d0df8ec9e77918c9a2c43c5c3936fbc0e
+          cp ddsketch/ddsketch_test.go "$RUNNER_TEMP/baseline/ddsketch/"
+          for i in 1 2 3 4 5; do
+            echo "Before"
+            (cd "$RUNNER_TEMP/baseline" && go test ./ddsketch -run '^$' -bench '^BenchmarkGetValuesAtQuantiles$' -benchmem -cpu=1)
+            echo "After"
+            go test ./ddsketch -run '^$' -bench '^BenchmarkGetValuesAtQuantiles$' -benchmem -cpu=1
+          done
