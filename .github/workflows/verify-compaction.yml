@@ -1,0 +1,32 @@
+name: Check buffered store compaction
+on:
+  push:
+    branches: [check/compact-buffer-in-one-pass]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 77de17c6973d6d6543311377b9083377abb8cba5
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go test -race -count=1 ./ddsketch/store -run '^TestBufferedPaginatedCompaction'
+      - name: Run the same benchmark against both implementations
+        run: |
+          set -e
+          git restore --source=5e1fce3d0df8ec9e77918c9a2c43c5c3936fbc0e -- ddsketch/store/buffered_paginated.go
+          echo "Before"
+          go test ./ddsketch/store -run '^$' -bench '^BenchmarkBufferedPaginatedCompaction$' -benchmem -benchtime=300ms -count=5
+          git restore ddsketch/store/buffered_paginated.go
+          echo "After"
+          go test ./ddsketch/store -run '^$' -bench '^BenchmarkBufferedPaginatedCompaction$' -benchmem -benchtime=300ms -count=5
