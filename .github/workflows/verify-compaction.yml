@@ -11,8 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 77de17c6973d6d6543311377b9083377abb8cba5
-          fetch-depth: 2
+          ref: 42f3c3e9a6a5561e80ae54c21cbe9f4fd9318eac
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
