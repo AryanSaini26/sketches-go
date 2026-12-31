@@ -1,0 +1,22 @@
+name: Verify incoming summary statistics
+on:
+  push:
+    branches: [check/incoming-summary]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 1f4353e632f5da8dcf4fa953eb724a55367fc327
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go test -race -count=1 ./ddsketch
